@@ -1,201 +1,243 @@
 <div align="center">
 
-# Pasmin Courier Management System
+# 📦 Pasmin Courier Management System
 
-**End-to-end 5-stage courier dispatch, management approval, vendor billing, payment release, and Tally voucher tracking built with React, TypeScript, Google Sheets, and Google Apps Script.**
+**Track every courier from dispatch request to Tally voucher, with Google Sheets as the database.**
 
 [![React](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-ESM-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Google Apps Script](https://img.shields.io/badge/Google_Apps_Script-Web_App-4285F4?style=for-the-badge&logo=googleappsscript&logoColor=white)](https://developers.google.com/apps-script)
+[![Apps Script](https://img.shields.io/badge/Apps_Script-Web_App-4285F4?style=for-the-badge&logo=googleappsscript&logoColor=white)](https://developers.google.com/apps-script)
 [![Google Sheets](https://img.shields.io/badge/Google_Sheets_&_Drive-Backend-0F9D58?style=for-the-badge&logo=googlesheets&logoColor=white)](https://sheets.google.com/)
 
-[Features](#key-features) · [Workflow](#5-stage-workflow-architecture) · [Roles & Access](#role-based-access-control-rbac) · [Google Sheet Setup](#google-sheets--drive-architecture) · [Quick Start](#getting-started) · [Project Structure](#project-structure)
+[Overview](#overview) · [Features](#features) · [Workflow](#5-stage-workflow) · [Roles](#roles--access) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Security](#security--performance) · [Troubleshooting](#troubleshooting)
 
 </div>
+
+<!-- Add screenshots here once available, for example:
+![Dashboard](docs/screenshots/dashboard.png)
+-->
 
 ---
 
 ## Overview
 
-**Pasmin Courier Management System** streamlines internal and vendor courier operations across five tracked operational stages—from initial dispatch request creation to final Tally accounting entry—without requiring a traditional database server.
+**Pasmin Courier Management System** manages internal and vendor courier operations in one place, from the first dispatch request to the final accounting entry. Every consignment gets a unique ID (`PAS-CR-YYYY-NNNN`) and moves through five tracked stages.
 
-All records, user credentials, dynamic form dropdowns, and uploaded proof attachments are stored directly in **Google Sheets** and **Google Drive** through an optimized **Google Apps Script** Web App backend ([`gas/Code.gs`](gas/Code.gs)), paired with a responsive **React 19 + TypeScript + Tailwind CSS v4** frontend.
-
----
-
-## Key Features
-
-- **5-Stage Workflow Pipeline**: Structured execution across **Courier Request**, **Mgmt Approval**, **Bill Received**, **Make Payment**, and **Tally Entry**, with automatic stage progression driven by sheet Plan & Actual dates.
-- **Plan vs. Actual & Delay SLA Tracking**: Real-time calculation of stage delays (`Plan Date` vs. `Actual Date` / today), overdue indicators, and total workflow delay tracking across every consignment (`PAS-CR-YYYY-NNNN`).
-- **Pending & History Queue Views**: Every operational stage separates actionable items (**Pending**) from completed/audit items (**History**) using strict Google Sheet column gating.
-- **Dynamic Sheet-Driven Master Dropdowns**: All form dropdowns (`Request By`, `Company`, `Department`, `Courier Type`, `Courier Company / Vendor Name`, `Priority`, `Payment Mode`, `Role`) load dynamically from the Google Sheet `master` tab.
-- **Role-Based Access Control (RBAC)**: Five purpose-built user roles (`Admin`, `Employee`, `Management`, `Accounts / Bill Verification`, `Tally Operator`) with per-page routing, action enforcement on both frontend and backend, and employee-level record scoping.
-- **Google Drive Attachments**: Multipart file upload directly from request and stage modals into a dedicated `Pasmin Courier Attachments` Google Drive folder, saving clickable `webViewLink` URLs back into the sheet.
-- **Executive Dashboard & Analytics**: Live KPI summary cards, company-wise dispatch & expense breakdown, stage-wise delay bar charts via **Recharts**, and an overdue/active workflow attention queue.
-- **Search, Multi-Filter & One-Click Exports**: Search by Request ID, employee, vendor, receiver, bill, or voucher; filter by status, company, department, or date range; and export formatted **Excel (`.xlsx`)** and **PDF (`.pdf`)** reports.
-- **Optimized Google Apps Script Backend**: Page-scoped column projection (`PAGE_FIELDS`) instead of full-sheet reads, automatic `CacheService` TTL caching, `LockService` write concurrency protection, and Google Sheet formula preservation (`hasFormulaInCol_`).
-
----
-
-## 5-Stage Workflow Architecture
+**No database server is required.** Records, users, dropdown values and attachments live in **Google Sheets** and **Google Drive**, served by a **Google Apps Script** Web App ([`gas/Code.gs`](gas/Code.gs)) to a responsive **React + TypeScript** frontend.
 
 ```mermaid
 flowchart LR
-    A["Courier Request (Draft / Submitted)"] -->|"Submit (Sets Approval Plan Date)"| B["Mgmt Approval (Pending)"]
-    B -->|"Approved"| C["Bill Received (Pending)"]
-    B -->|"Rejected (Remarks Required)"| R["Rejected (Workflow Closed)"]
-    C -->|"Bill Verified"| D["Make Payment (Pending)"]
-    D -->|"Payment & UTR Recorded"| E["Tally Entry (Pending)"]
-    E -->|"Voucher Posted"| F["Completed"]
+    UI["React 19 + TypeScript<br/>Frontend"] -->|HTTPS| API["Google Apps Script<br/>Web App"]
+    API --> S[("Google Sheets<br/>Records, users, masters")]
+    API --> D[("Google Drive<br/>Attachments")]
 ```
 
-### Stage Gating & Sheet Field Mapping
+---
 
-| Stage | Authorized Roles | Pending Queue Condition (`Courier Fms`) | Fields Updated on Submit | Next Transition |
-| :--- | :--- | :--- | :--- | :--- |
-| **1. Courier Request** | `Admin`, `Employee` | New form or saved `Draft` record | `Timestamp`, `Request ID`, `Request Date`, `Request By`, `Department`, `Company`, `Courier Type`, `Courier Company`, `From Location`, `To Location`, `Receiver Name`, `Receiver Mobile`, `Courier Purpose`, `Priority`, `Expected Courier Charges`, `Tracking Number`, `Request Attachment`, `Request Remarks`, `Request Status`, `Approval Plan Date` | Submitting routes to **Mgmt Approval (Pending)** |
-| **2. Mgmt Approval** | `Admin`, `Management` | `Approval Plan Date` filled **AND** `Approval Actual Date` empty | `Approved Amount`, `Approval Remarks`, `Approval By`, `Approval Status`, `Approval Actual Date` *(+ `Bill Plan Date` if no sheet formula)* | `Approved` → **Bill Received** · `Rejected` → **Closed** |
-| **3. Bill Received** | `Admin`, `Accounts / Bill Verification` | `Approval Actual Date` & `Bill Plan Date` filled **AND** `Bill Actual Date` empty | `Bill Actual Date`, `Bill Number`, `Bill Date`, `Bill Amount`, `GST Amount`, `Total Bill Amount`, `Bill Attachment`, `Bill Verified By`, `Bill Verification Date`, `Bill Status`, `Bill Remarks` *(+ `Payment Plan Date` if no sheet formula)* | Moves to **Make Payment (Pending)** |
-| **4. Make Payment** | `Admin`, `Accounts / Bill Verification`, `Management` | `Bill Actual Date` & `Payment Plan Date` filled **AND** `Payment Actual Date` empty | `Payment Actual Date`, `Payment Mode`, `Payment Reference No`, `Payment Date`, `Paid Amount`, `Payment By`, `Payment Attachment`, `Payment Status`, `Payment Remarks` *(+ `Tally Plan Date` if no sheet formula)* | Unlocks **Tally Entry (Pending)** |
-| **5. Tally Entry** | `Admin`, `Tally Operator` | `Payment Actual Date` & `Tally Plan Date` filled **AND** `Tally Actual Date` empty | `Tally Actual Date`, `Tally Voucher Number`, `Tally Entry Date`, `Tally Entry By`, `Ledger Name`, `Cost Center`, `Tally Amount`, `Tally Attachment`, `Tally Status`, `Tally Remarks` | Marks workflow **Completed** |
+## Features
+
+### Workflow
+- **5-stage pipeline:** Request → Approval → Bill → Payment → Tally, progressing automatically from Plan and Actual dates.
+- **Delay tracking:** Stage-wise and total delay (Plan vs. Actual or today), with overdue indicators.
+- **Pending and History tabs:** Each stage separates actionable items from completed ones.
+
+### Productivity
+- **Executive dashboard:** Live KPIs, company-wise dispatch and expense breakdown, delay charts (Recharts) and an attention queue.
+- **Search and filters:** By Request ID, employee, vendor, receiver, bill or voucher, and by status, company, department or date range.
+- **One-click exports:** Formatted Excel (`.xlsx`) and PDF reports.
+- **Drive attachments:** Upload proofs, bills and receipts from the request and stage forms. Links are saved in the sheet.
+
+### Administration
+- **Role-based access:** Five roles, enforced on both frontend and backend.
+- **Sheet-driven dropdowns:** Edit the `master` tab to change form options, with no code change.
 
 ---
 
-## Role-Based Access Control (RBAC)
+## 5-Stage Workflow
 
-| Role | Dashboard | Courier Request | Mgmt Approval | Bill Received | Make Payment | Tally Entry | User Management | Record Scope |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Admin** | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Full organization + User & Master setup |
-| **Employee** | ✅ | ✅ | — | — | — | — | — | Own created/requested courier entries only |
-| **Management** | ✅ | — | ✅ | — | ✅ | — | — | All active organization records |
-| **Accounts / Bill Verification** | ✅ | — | — | ✅ | ✅ | — | — | All active organization records |
-| **Tally Operator** | ✅ | — | — | — | — | ✅ | — | All active organization records |
+```mermaid
+flowchart LR
+    A["1. Courier Request"] -->|Submit| B["2. Mgmt Approval"]
+    B -->|Approved| C["3. Bill Received"]
+    B -->|"Rejected (remarks required)"| R["Closed"]
+    C -->|Bill verified| D["4. Make Payment"]
+    D -->|Payment and UTR recorded| E["5. Tally Entry"]
+    E -->|Voucher posted| F["Completed"]
+
+    classDef done fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef stop fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    class F done
+    class R stop
+```
+
+| Stage | Who can act | Appears in Pending when | On submit |
+| :--- | :--- | :--- | :--- |
+| **1. Courier Request** | Admin, Employee | New form or saved `Draft` | Goes to Approval |
+| **2. Mgmt Approval** | Admin, Management | `Approval Plan Date` filled, `Approval Actual Date` empty | Approved → Bill · Rejected → Closed |
+| **3. Bill Received** | Admin, Accounts | `Approval Actual Date` and `Bill Plan Date` filled, `Bill Actual Date` empty | Goes to Payment |
+| **4. Make Payment** | Admin, Accounts, Management | `Bill Actual Date` and `Payment Plan Date` filled, `Payment Actual Date` empty | Goes to Tally |
+| **5. Tally Entry** | Admin, Tally Operator | `Payment Actual Date` and `Tally Plan Date` filled, `Tally Actual Date` empty | Completed |
+
+> **Note:** "Accounts" means the `Accounts / Bill Verification` role.
+
+<details>
+<summary><b>Sheet fields updated at each stage</b></summary>
+
+<br>
+
+**1. Courier Request**
+`Timestamp`, `Request ID`, `Request Date`, `Request By`, `Department`, `Company`, `Courier Type`, `Courier Company`, `From Location`, `To Location`, `Receiver Name`, `Receiver Mobile`, `Courier Purpose`, `Priority`, `Expected Courier Charges`, `Tracking Number`, `Request Attachment`, `Request Remarks`, `Request Status`, `Approval Plan Date`
+
+**2. Mgmt Approval**
+`Approved Amount`, `Approval Remarks`, `Approval By`, `Approval Status`, `Approval Actual Date`, `Bill Plan Date`*
+
+**3. Bill Received**
+`Bill Actual Date`, `Bill Number`, `Bill Date`, `Bill Amount`, `GST Amount`, `Total Bill Amount`, `Bill Attachment`, `Bill Verified By`, `Bill Verification Date`, `Bill Status`, `Bill Remarks`, `Payment Plan Date`*
+
+**4. Make Payment**
+`Payment Actual Date`, `Payment Mode`, `Payment Reference No`, `Payment Date`, `Paid Amount`, `Payment By`, `Payment Attachment`, `Payment Status`, `Payment Remarks`, `Tally Plan Date`*
+
+**5. Tally Entry**
+`Tally Actual Date`, `Tally Voucher Number`, `Tally Entry Date`, `Tally Entry By`, `Ledger Name`, `Cost Center`, `Tally Amount`, `Tally Attachment`, `Tally Status`, `Tally Remarks`
+
+\* Written by the app only if the column has no sheet formula.
+
+</details>
 
 ---
 
-## Google Sheets & Drive Architecture
+## Roles & Access
 
-The Google Apps Script backend ([`gas/Code.gs`](gas/Code.gs)) manages a single Google Spreadsheet containing three tabs and a companion Google Drive folder:
+| Page | Admin | Employee | Management | Accounts | Tally Operator |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Dashboard | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Courier Request | ✅ | ✅ | — | — | — |
+| Mgmt Approval | ✅ | — | ✅ | — | — |
+| Bill Received | ✅ | — | — | ✅ | — |
+| Make Payment | ✅ | — | ✅ | ✅ | — |
+| Tally Entry | ✅ | — | — | — | ✅ |
+| User Management | ✅ | — | — | — | — |
 
-| Resource | Name | Purpose |
-| :--- | :--- | :--- |
-| **Main Ledger Tab** | `Courier Fms` | Central transactional table (auto-detected by sheet name or `Request ID` header within rows 1–10). Supports custom Google Sheet formulas in Plan Date columns without overwriting them. |
-| **Authentication Tab** | `logins` | Stores `Name`, `User Name`, `Password`, `Role`, and `Access type` (`A1:E1`). Plaintext passwords are automatically upgraded on first sign-in to salted HMAC-SHA256 (`hmac-v1`) verifiers. |
-| **Dropdown Master Tab** | `master` | Supplies dynamic dropdown options for `Request By`, `Company`, `Department`, `Courier Type`, `Courier Company / Vendor Name`, `Priority`, `Payment Mode`, and `Role`. |
-| **Attachment Storage** | `Pasmin Courier Attachments` | Dedicated Google Drive folder created automatically for storing uploaded dispatch proofs, bills, payment receipts, and Tally vouchers. |
-
----
-
-## Tech Stack
-
-| Layer | Technologies |
-| :--- | :--- |
-| **Frontend UI** | React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide React |
-| **Data Visualization** | Recharts |
-| **Document Exports** | SheetJS (`xlsx`) for Excel, `jspdf` + `jspdf-autotable` for PDF |
-| **Backend API** | Google Apps Script Web App (`doGet` / `doPost`, `CacheService`, `LockService`, `PropertiesService`) |
-| **Database & Storage** | Google Sheets + Google Drive (`SpreadsheetApp`, `DriveApp`) |
+**Record visibility:** Employees see only their own entries. Management, Accounts and Tally Operator see all active records. Admin has full access, including user and master setup.
 
 ---
 
-## Getting Started
+## Quick Start
 
 ### Prerequisites
 
-- **Node.js** (v18+ recommended) and **npm**
-- A **Google Account** with access to Google Sheets, Google Apps Script, and Google Drive
+- **Node.js** 20.19+ or 22.12+ (required by Vite 8) and **npm**
+- A **Google Account** with access to Sheets, Apps Script and Drive
 
-### 1. Deploy the Google Apps Script Backend
+### Step 1: Set up the backend
 
-1. Create a Google Sheet (or open your existing Pasmin courier workbook).
-2. Ensure you have a `logins` tab with headers in `A1:E1`:
-   ```text
-   Name | User Name | Password | Role | Access type
-   ```
-   Add at least one `Admin` row with `Access type` set to `Full`.
-3. Open **Extensions → Apps Script** inside the spreadsheet (or create a standalone Apps Script project and configure `CONFIG.SPREADSHEET_ID` / Script Property `PASMIN_SPREADSHEET_ID`).
-4. Paste the entire contents of [`gas/Code.gs`](gas/Code.gs) into the Apps Script `Code.gs` editor and save.
-5. Click **Deploy → New deployment → Web app**:
+1. Create a Google Sheet, or open your existing courier workbook.
+2. Add a `logins` tab with these headers in `A1:E1`:
+
+   | Name | User Name | Password | Role | Access type |
+   | :--- | :--- | :--- | :--- | :--- |
+
+3. Add at least one `Admin` user with `Access type` set to `Full`.
+4. Open **Extensions → Apps Script**, paste the contents of [`gas/Code.gs`](gas/Code.gs) and save.
+   For a standalone script, set `CONFIG.SPREADSHEET_ID` or the Script Property `PASMIN_SPREADSHEET_ID`.
+5. Click **Deploy → New deployment → Web app** with:
    - **Execute as:** `Me`
    - **Who has access:** `Anyone`
-6. Authorize Google Sheets and Google Drive permissions, then copy the generated **Web App `/exec` URL**.
-7. *(Optional)* Run `setupDatabase()` once from the Apps Script editor (or simply sign in as `Admin`) to auto-initialize missing headers in `Courier Fms`, populate default columns in `master`, and create the `Pasmin Courier Attachments` Drive folder.
+6. Authorize the permissions and copy the **`/exec` URL**.
+7. *(Optional)* Run `setupDatabase()` once, or sign in as Admin. This adds missing headers in `Courier Fms`, fills default `master` columns and creates the Drive folder.
 
-### 2. Run the Frontend Locally
+### Step 2: Run the frontend
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/<your-username>/<your-repo-name>.git
-   cd pasmin-courier-management
-   ```
+```bash
+git clone https://github.com/<your-username>/<your-repo-name>.git pasmin-courier-management
+cd pasmin-courier-management
+npm install
+```
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
+Create a `.env` file in the project root:
 
-3. **Configure environment variables**
+```env
+VITE_APPSCRIPT_URL="https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
+```
 
-   Create a `.env` file in the project root (automatically ignored by `.gitignore`) with your deployed Apps Script Web App URL:
-   ```env
-   VITE_APPSCRIPT_URL="https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
-   ```
+> `.env` is git-ignored, but `VITE_` variables are still visible in the built app. Never put secrets in them.
 
-4. **Start the development server**
-   ```bash
-   npm run dev
-   ```
-   The application will be available at `http://localhost:3000`.
+```bash
+npm run dev
+```
 
-### Available Scripts
+Open **http://localhost:3000** and sign in with your Admin account.
+
+### Scripts
 
 | Command | Description |
 | :--- | :--- |
-| `npm run dev` | Starts Vite development server on port `3000` (`--host=0.0.0.0`) |
-| `npm run lint` | Runs TypeScript type-checking (`tsc --noEmit`) |
-| `npm run build` | Builds the production bundle into `dist/` via Vite |
-| `npm run preview` | Serves the production build locally for verification |
+| `npm run dev` | Start the dev server on port `3000` |
+| `npm run lint` | Type-check with `tsc --noEmit` |
+| `npm run build` | Build for production into `dist/` |
+| `npm run preview` | Preview the production build |
 
 ---
 
-## Project Structure
+## Architecture
+
+### Tech stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS v4, Lucide React |
+| Charts | Recharts |
+| Exports | SheetJS (`xlsx`), `jspdf`, `jspdf-autotable` |
+| Backend | Apps Script Web App, `CacheService`, `LockService`, `PropertiesService` |
+| Storage | Google Sheets, Google Drive |
+
+### Data storage
+
+| Resource | Name | Purpose |
+| :--- | :--- | :--- |
+| Ledger tab | `Courier Fms` | All courier transactions. Detected by name or by a `Request ID` header in rows 1–10. |
+| Login tab | `logins` | Users, roles and password verifiers |
+| Master tab | `master` | Options for `Request By`, `Company`, `Department`, `Courier Type`, `Courier Company / Vendor Name`, `Priority`, `Payment Mode`, `Role` |
+| Drive folder | `Pasmin Courier Attachments` | Uploaded proofs, bills, receipts and vouchers |
+
+<details>
+<summary><b>Project structure</b></summary>
 
 ```text
 pasmin-courier-management/
 ├── gas/
-│   ├── Code.gs                        # Optimized Google Apps Script backend (auth, CRUD, caching, Drive)
-│   └── dynamic-api/                   # Companion dynamic Sheets JSON API module & guide
+│   ├── Code.gs                        # Main backend: auth, CRUD, caching, Drive
+│   └── dynamic-api/                   # Companion Sheets JSON API module
 │       ├── Code.gs
 │       └── README.md
 ├── src/
 │   ├── components/
-│   │   ├── ConfirmDialog.tsx          # Confirmation modal for stage transitions
-│   │   ├── RecordDetailModal.tsx      # Full consignment detail & audit history modal
-│   │   ├── SmartActionButton.tsx      # Context-aware action button per workflow stage
-│   │   ├── StatusTag.tsx              # Status & delay indicator pills
-│   │   ├── TableToolbar.tsx           # Search, multi-filter, Excel & PDF export bar
-│   │   └── WorkflowActionModals.tsx   # Stage modals (Quick Submit, Approval, Bill, Payment, Tally)
+│   │   ├── ConfirmDialog.tsx          # Stage transition confirmation
+│   │   ├── RecordDetailModal.tsx      # Consignment details and history
+│   │   ├── SmartActionButton.tsx      # Context-aware stage action
+│   │   ├── StatusTag.tsx              # Status and delay pills
+│   │   ├── TableToolbar.tsx           # Search, filters, exports
+│   │   └── WorkflowActionModals.tsx   # Stage forms
 │   ├── pages/
-│   │   ├── DashboardPage.tsx          # KPI cards, Recharts analytics & attention queue
-│   │   ├── NewCourierRequestPage.tsx  # Dynamic courier request form with attachment upload
-│   │   ├── SheetSignInPage.tsx        # Sheet-backed username/password sign-in page
-│   │   ├── UserManagementPage.tsx     # Admin user creation, role assignment & password updates
-│   │   └── WorkflowStagePages.tsx     # Stage queue pages with Pending & History tabs
+│   │   ├── DashboardPage.tsx
+│   │   ├── NewCourierRequestPage.tsx
+│   │   ├── SheetSignInPage.tsx
+│   │   ├── UserManagementPage.tsx
+│   │   └── WorkflowStagePages.tsx
 │   ├── services/
-│   │   ├── appsScriptService.ts       # Authenticated POST client for Google Apps Script /exec API
-│   │   └── googleSheetsService.ts     # Sheet/Drive helpers & history derivation
-│   ├── types/
-│   │   └── courier.ts                 # TypeScript interfaces & workflow union types
+│   │   ├── appsScriptService.ts       # API client for /exec
+│   │   └── googleSheetsService.ts     # Sheet/Drive helpers, history
+│   ├── types/courier.ts
 │   ├── utils/
-│   │   ├── delay.ts                   # Plan/Actual/Delay calculation, stage derivation & label formatters
-│   │   ├── exportUtils.ts             # Excel (.xlsx) and PDF (.pdf) report exporters
-│   │   ├── permissions.ts             # Role-based access matrix & record visibility filters
-│   │   └── schema.ts                  # Sheet header definitions & row mappers
-│   ├── App.tsx                        # Main application shell, navigation & stage orchestration
-│   ├── index.css                      # Tailwind CSS v4 styles
-│   └── main.tsx                       # Application entrypoint
+│   │   ├── delay.ts                   # Delay and stage calculation
+│   │   ├── exportUtils.ts             # Excel and PDF export
+│   │   ├── permissions.ts             # Role access matrix
+│   │   └── schema.ts                  # Headers and row mappers
+│   ├── App.tsx
+│   ├── index.css
+│   └── main.tsx
 ├── index.html
 ├── metadata.json
 ├── package.json
@@ -203,13 +245,33 @@ pasmin-courier-management/
 └── vite.config.ts
 ```
 
+</details>
+
 ---
 
-## Security & Performance Highlights
+## Security & Performance
 
-- **Salted + Peppered Credentials**: User passwords stored in `logins` use `hmac-v1` HMAC-SHA256 signatures paired with a per-user salt and an auto-generated `PASMIN_LOGIN_PEPPER` in Apps Script `PropertiesService`.
-- **Brute-Force Protection**: Failed logins are rate-limited to **5 attempts per 15 minutes** per username via `CacheService`.
-- **Session Lifecycle Management**: Short-lived UUID session tokens (`4 hours` TTL) automatically invalidate when a user's password or role changes.
-- **Spreadsheet Formula Injection Protection**: Inputs beginning with `=` are prefixed safely before writing cells via `literalVal_`.
-- **Fast Column-Projected Reads**: Each page fetches only the columns required by that view (`PAGE_FIELDS`), backed by `CacheService` (invalidated automatically on write via courier version keys).
-- **Concurrency Safety**: Write operations (`saveUser`, `initDatabase`, `createRequest`, `updateWorkflow`, `uploadAttachment`) acquire `LockService.getScriptLock()` to prevent race conditions.
+**Security**
+- Passwords are stored as salted and peppered HMAC-SHA256 (`hmac-v1`) verifiers. The pepper is kept in Script Properties.
+- A plaintext password in the sheet is upgraded only on that user's first sign-in. Restrict access to the spreadsheet.
+- Login is limited to 5 failed attempts per username in 15 minutes.
+- Session tokens expire after 4 hours, and are invalidated when the password or role changes.
+- Inputs starting with `=` are neutralised to reduce formula injection.
+
+**Performance and reliability**
+- Each page reads only the columns it needs (`PAGE_FIELDS`).
+- Reads are cached with `CacheService` and invalidated on write.
+- Writes use `LockService` to prevent race conditions.
+- Existing sheet formulas are preserved (`hasFormulaInCol_`).
+
+---
+
+## Troubleshooting
+
+| Problem | What to check |
+| :--- | :--- |
+| Frontend cannot reach the backend | `VITE_APPSCRIPT_URL` ends in `/exec`. Restart `npm run dev` after editing `.env`. |
+| Changes to `Code.gs` have no effect | Use **Deploy → Manage deployments → Edit → New version**. |
+| Dropdowns are empty | The `master` tab exists and its column headers have values below them. |
+| Record missing from a Pending queue | Check that stage's Plan and Actual date columns. |
+| Sign-in is blocked | Wait 15 minutes after repeated failed attempts. |
