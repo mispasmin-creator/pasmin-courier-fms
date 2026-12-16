@@ -1,14 +1,19 @@
 <div align="center">
 
-<a href="https://github.com/mdalauddin1234"><img src="https://avatars.githubusercontent.com/u/218276179?v=4" width="120" alt="Md Alauddin"></a>
-
-## 👋 Md Alauddin
-
-**Data Analyst** · Python · SQL · Power BI<br>
-Turning data into insights and decisions 📊
+<a href="https://github.com/mdalauddin1234"><img src="https://readme-typing-svg.demolab.com?font=Poppins&weight=600&size=28&duration=3000&pause=1000&color=2F81F7&center=true&vCenter=true&width=600&lines=Md+Alauddin;Data+Analyst;Python+%7C+SQL+%7C+Power+BI;Turning+data+into+decisions" alt="Md Alauddin, Data Analyst"></a>
 
 [![GitHub](https://img.shields.io/badge/GitHub-mdalauddin1234-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mdalauddin1234)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Md_Alauddin-0A66C2?style=for-the-badge)](https://www.linkedin.com/in/md-alauddin-666471295)
+
+![Followers](https://img.shields.io/github/followers/mdalauddin1234?style=flat-square&logo=github&label=Followers)
+![Stars](https://img.shields.io/github/stars/mdalauddin1234?affiliations=OWNER&style=flat-square&logo=github&label=Stars)
+
+<img src="https://github-profile-summary-cards.vercel.app/api/cards/stats?username=mdalauddin1234&theme=github_dark" height="165" alt="GitHub statistics">
+<img src="https://github-profile-summary-cards.vercel.app/api/cards/repos-per-language?username=mdalauddin1234&theme=github_dark" height="165" alt="Top languages by repository">
+
+<img src="https://streak-stats.demolab.com?user=mdalauddin1234&theme=github-dark-blue&hide_border=true" height="165" alt="GitHub contribution streak">
+
+<img src="https://ghchart.rshah.org/2F81F7/mdalauddin1234" width="100%" alt="GitHub contribution graph">
 
 </div>
 
