@@ -1,0 +1,6 @@
+{
+  "name": "Pasmin Courier Management",
+  "description": "End-to-end 4-step courier workflow management system for Pasmin with Plan, Actual, and Delay tracking, Google Sheets database integration, Google Drive attachments, and Google Apps Script backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
