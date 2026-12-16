@@ -1,5 +1,21 @@
 <div align="center">
 
+<a href="https://github.com/mdalauddin1234"><img src="https://avatars.githubusercontent.com/u/218276179?v=4" width="120" alt="Md Alauddin"></a>
+
+## 👋 Md Alauddin
+
+**Data Analyst** · Python · SQL · Power BI<br>
+Turning data into insights and decisions 📊
+
+[![GitHub](https://img.shields.io/badge/GitHub-mdalauddin1234-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mdalauddin1234)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Md_Alauddin-0A66C2?style=for-the-badge)](https://www.linkedin.com/in/md-alauddin-666471295)
+
+</div>
+
+---
+
+<div align="center">
+
 # 📦 Pasmin Courier Management System
 
 **Track every courier from dispatch request to Tally voucher, with Google Sheets as the database.**
@@ -72,6 +88,43 @@ flowchart LR
     class R stop
 ```
 
+### Status lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Draft
+    Draft --> ApprovalPending : Submit
+    ApprovalPending --> BillPending : Approved
+    ApprovalPending --> Rejected : Rejected with remarks
+    BillPending --> PaymentPending : Bill verified
+    PaymentPending --> TallyPending : Payment recorded
+    TallyPending --> Completed : Voucher posted
+    Rejected --> [*]
+    Completed --> [*]
+```
+
+### Who does what
+
+```mermaid
+sequenceDiagram
+    actor E as Employee
+    actor M as Management
+    actor A as Accounts
+    actor T as Tally Operator
+    participant S as System
+    E->>S: Submit courier request
+    S-->>M: Appears in Approval queue
+    M->>S: Approve
+    S-->>A: Appears in Bill queue
+    A->>S: Verify bill
+    A->>S: Record payment and UTR
+    S-->>T: Appears in Tally queue
+    T->>S: Post voucher
+    S-->>E: Request completed
+```
+
+### Stage details
+
 | Stage | Who can act | Appears in Pending when | On submit |
 | :--- | :--- | :--- | :--- |
 | **1. Courier Request** | Admin, Employee | New form or saved `Draft` | Goes to Approval |
@@ -120,6 +173,17 @@ flowchart LR
 | Tally Entry | ✅ | — | — | — | ✅ |
 | User Management | ✅ | — | — | — | — |
 
+```mermaid
+flowchart LR
+    AD([Admin]) --> ALL["All stages and User Management"]
+    EM([Employee]) --> R["Courier Request"]
+    MG([Management]) --> AP["Mgmt Approval"]
+    MG --> PY["Make Payment"]
+    AC([Accounts]) --> BL["Bill Received"]
+    AC --> PY
+    TO([Tally Operator]) --> TL["Tally Entry"]
+```
+
 **Record visibility:** Employees see only their own entries. Management, Accounts and Tally Operator see all active records. Admin has full access, including user and master setup.
 
 ---
@@ -151,7 +215,7 @@ flowchart LR
 ### Step 2: Run the frontend
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo-name>.git pasmin-courier-management
+git clone https://github.com/mdalauddin1234/<your-repo-name>.git pasmin-courier-management
 cd pasmin-courier-management
 npm install
 ```
@@ -201,6 +265,17 @@ Open **http://localhost:3000** and sign in with your Admin account.
 | Login tab | `logins` | Users, roles and password verifiers |
 | Master tab | `master` | Options for `Request By`, `Company`, `Department`, `Courier Type`, `Courier Company / Vendor Name`, `Priority`, `Payment Mode`, `Role` |
 | Drive folder | `Pasmin Courier Attachments` | Uploaded proofs, bills, receipts and vouchers |
+
+### Data model
+
+```mermaid
+flowchart TB
+    L["logins tab<br/>users and roles"] -->|sign-in and access| APP["Apps Script API"]
+    M["master tab<br/>dropdown values"] -->|form options| APP
+    APP <-->|read and write| C["Courier Fms tab<br/>one record per consignment"]
+    APP -->|upload files| D["Drive folder<br/>attachments"]
+    D -.->|file link saved| C
+```
 
 <details>
 <summary><b>Project structure</b></summary>
@@ -257,6 +332,15 @@ pasmin-courier-management/
 - Login is limited to 5 failed attempts per username in 15 minutes.
 - Session tokens expire after 4 hours, and are invalidated when the password or role changes.
 - Inputs starting with `=` are neutralised to reduce formula injection.
+
+```mermaid
+flowchart TD
+    A["Sign-in request"] --> B{"Over 5 failed attempts<br/>in 15 minutes?"}
+    B -->|Yes| X["Blocked"]
+    B -->|No| C{"Password valid?"}
+    C -->|No| F["Failed attempt counted"]
+    C -->|Yes| S["Session token issued<br/>valid for 4 hours"]
+```
 
 **Performance and reliability**
 - Each page reads only the columns it needs (`PAGE_FIELDS`).
